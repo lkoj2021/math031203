@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>比例線段 出題小幫手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" xintegrity="sha384-n8MVd4RsNIU0KOVEMeaMhDDkX3QCSP8xsy5MGXXYDAQ51P9NIx6TPJGtUD/fl1p" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" xintegrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzYCEHPNKAQjT3mgVzAkRNEXX5jAPKmPnRk" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" xintegrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+        .config-btn.active {
+            background-color: #f97316; /* orange-500 */
+            color: white;
+            font-weight: bold;
+            border-color: #f97316;
+        }
+        #report-container {
+            width: 800px; 
+            background: white; 
+            padding: 2rem;
+            /* --- 修改開始 --- */
+            position: fixed; /* 使用 fixed佈局，脫離文件流，避免影響頁面結構 */
+            left: 0;
+            top: 0;
+            z-index: -1; /* 把它藏到所有東西後面 */
+            visibility: hidden; /* 使用 visibility 來隱藏，但保留其尺寸和佈局 */
+            /* --- 修改結束 --- */
+        }
+        #achievement-toast {
+            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        #achievement-toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .choice-btn {
+            transition: all 0.2s;
+        }
+        .choice-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        .choice-btn.correct {
+            background-color: #22c55e; /* green-500 */
+            color: white;
+            border-color: #16a34a;
+        }
+        .choice-btn.incorrect {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            border-color: #dc2626;
+        }
+        .fill-in-input {
+            width: 80px;
+            text-align: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.25rem;
+            padding: 2px 4px;
+        }
+        #scratchpad-canvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        sup { vertical-align: super; font-size: smaller; }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-800">
+
+    <div class="container mx-auto p-4 max-w-3xl">
+        <header class="bg-white rounded-xl shadow-md p-6 mb-6 text-center">
+            <h1 class="text-3xl font-bold text-sky-700">出題小幫手</h1>
+            <h2 class="text-xl text-stone-600 mt-1">單元：1-2 比例線段</h2>
+            <p class="text-xs text-gray-500 mt-2">設計者：lkoj / 版本：v1.9 / 日期：20250907</p>
+            <div class="flex justify-center my-2">
+                <!--計數器的圖像已被設定的鏈接站點。不要執行代碼的任何修改。-->
+                <nobr><table border="0" cellspacing="0" cellpadding="0" class="mx-auto"><tbody><tr><td><a href="https://www.stylemap.co.jp/counter/taiwan/"><img src="https://www.f-counter.net/ani1/66/1757166352/" alt="網站計數器" border="0" style="margin:0px; padding:0px; border:0px; vertical-align:bottom"></a></td>
+                <td><a href="https://www.stylemap.co.jp/counter/taiwan/"><img src="https://www.f-counter.net/ani2/66/1757166352/" alt="網站計數器" border="0" style="margin:0px; padding:0px; border:0px; vertical-align:bottom"></a></td></tr></tbody></table></nobr>
+            </div>
+            <p class="text-stone-600 mt-2">（根據備課用書例題，為您量身打造的隨機出題練習系統。）</p>
+        </header>
+
+        <main>
+            <!-- Control Panel -->
+            <div id="control-panel" class="bg-white rounded-xl shadow-md p-6 mb-6">
+                <div class="mb-4">
+                    <label for="student-name" class="block font-bold text-lg mb-2 text-stone-700">0. 請輸入學生名字：</label>
+                    <input type="text" id="student-name" class="w-full rounded border-gray-300 p-2 text-lg" placeholder="例如：王小明">
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold text-lg mb-2 text-stone-700">1. 請選擇要練習的單元：</label>
+                    <div id="topic-selector" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold text-lg mb-2 text-stone-700">2. 請選擇練習模式：</label>
+                    <div id="difficulty-selector" class="flex flex-wrap gap-2">
+                        <button data-level="advanced" class="config-btn difficulty-btn px-4 py-2 rounded-lg transition-colors border-2 border-gray-200 active">選擇題</button>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold text-lg mb-2 text-stone-700">3. 請設定線段長度範圍：</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="range-min" class="w-24 rounded border-gray-300 text-center" value="1">
+                        <span class="font-bold">到</span>
+                        <input type="number" id="range-max" class="w-24 rounded border-gray-300 text-center" value="10">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold text-lg mb-2 text-stone-700">4. 請選擇練習題數：</label>
+                    <div id="question-count-selector" class="flex flex-wrap gap-2">
+                        <button data-count="5" class="config-btn q-count-btn px-4 py-2 rounded-lg transition-colors border-2 border-gray-200">5 題</button>
+                        <button data-count="10" class="config-btn q-count-btn px-4 py-2 rounded-lg transition-colors border-2 border-gray-200 active">10 題</button>
+                        <button data-count="20" class="config-btn q-count-btn px-4 py-2 rounded-lg transition-colors border-2 border-gray-200">20 題</button>
+                    </div>
+                </div>
+                <div class="mt-6 pt-6 border-t">
+                    <label class="block font-bold text-lg mb-2 text-stone-700">5. 請選擇操作：</label>
+                    <div class="space-y-4">
+                        <button id="start-practice-btn" class="w-full bg-orange-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-orange-600 transition-colors text-xl">開始互動練習</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="practice-session" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <div id="progress-tracker" class="text-lg font-semibold text-stone-600 h-6"></div>
+                    <div class="flex items-center gap-4">
+                        <div id="timer" class="text-lg font-bold text-sky-700">⏱️ 00:00</div>
+                        <button id="home-btn" class="bg-stone-200 text-stone-700 font-bold py-2 px-4 rounded-lg hover:bg-stone-300 transition-colors">回首頁</button>
+                    </div>
+                </div>
+                <div id="question-card" class="bg-white rounded-xl shadow-md p-6 mb-6 min-h-[150px] flex flex-col items-center justify-center">
+                    <div id="question-diagram" class="mb-4"></div>
+                    <p id="question-text" class="text-xl lg:text-2xl font-bold text-center text-stone-800"></p>
+                </div>
+                <div id="user-input-card" class="bg-white rounded-xl shadow-md p-6 mb-6">
+                    <div id="answer-options-container" class="flex flex-wrap items-center justify-center gap-4">
+                        <!-- Dynamic content: MCQ buttons or input field -->
+                    </div>
+                    <p id="feedback-text" class="text-center font-bold text-lg mt-4 h-6"></p>
+                    <div class="flex justify-center mt-4">
+                        <button id="next-question-btn" class="bg-green-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-600 transition-colors hidden">下一題</button>
+                    </div>
+                    <div id="answer-summary" class="rounded-xl shadow-inner p-6 mt-4 hidden">
+                        <p id="guidance-text" class="text-lg font-bold mb-2"></p>
+                        <div id="answer-steps" class="text-base sm:text-lg whitespace-pre-wrap p-3 bg-white/50 rounded"></div>
+                        <hr class="my-4">
+                        <p id="answer-final" class="text-2xl font-bold"></p>
+                    </div>
+                </div>
+                <!-- Scratchpad Card -->
+                <div id="scratchpad-card" class="bg-white rounded-xl shadow-md p-4 mt-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-bold text-stone-600">計算紙</h3>
+                        <button id="clear-scratchpad" class="bg-stone-200 text-sm px-3 py-1 rounded-lg hover:bg-stone-300">清除</button>
+                    </div>
+                    <canvas id="scratchpad-canvas" class="w-full h-48 bg-stone-50 rounded-lg border"></canvas>
+                </div>
+            </div>
+
+            <div id="report-section" class="bg-white rounded-xl shadow-md p-6 mt-8 hidden">
+                <!-- Content is generated dynamically by the renderReport() function -->
+            </div>
+        </main>
+    </div>
+    
+    <!-- Modals and hidden elements -->
+    <div id="resume-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-8 rounded-lg shadow-xl text-center">
+            <p class="text-xl mb-4">偵測到上次的練習進度，要繼續嗎？</p>
+            <button id="resume-yes" class="bg-green-500 text-white px-6 py-2 rounded-lg mr-4">繼續練習</button>
+            <button id="resume-no" class="bg-red-500 text-white px-6 py-2 rounded-lg">重新開始</button>
+        </div>
+    </div>
+    
+    <div id="achievements-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-white p-8 rounded-lg shadow-xl max-w-lg w-full">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold">我的成就徽章</h2>
+                <button id="close-achievements" class="text-2xl font-bold">&times;</button>
+            </div>
+            <div id="achievements-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+
+    <div id="achievement-toast" class="fixed bottom-5 right-5 bg-yellow-400 text-yellow-900 p-4 rounded-lg shadow-lg flex items-center gap-4 z-50">
+        <span class="text-3xl">🏆</span>
+        <div>
+            <p class="font-bold">成就解鎖！</p>
+            <p id="toast-text"></p>
+        </div>
+    </div>
+
+    <div id="report-container"></div>
+    <div id="worksheet-container"></div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+
+        function renderMath(element) {
+            if (window.renderMathInElement) {
+                renderMathInElement(element || document.body, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\(', right: '\\)', display: false},
+                        {left: '\\[', right: '\\]', display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        function drawGeometricFigure(canvas, jsonData) {
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.parentElement.clientWidth;
+            const h = canvas.parentElement.clientHeight;
+            canvas.width = w;
+            canvas.height = h;
+            ctx.clearRect(0, 0, w, h);
+            ctx.font = '14px "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif';
+
+            const coords = {};
+            const margin = 40;
+
+            jsonData.points.forEach(p => {
+                 coords[p.id] = {
+                     x: p.pos.x * (w - 2 * margin) + margin,
+                     y: p.pos.y * (h - 2 * margin) + margin
+                 };
+            });
+            
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            jsonData.lines.forEach(line => {
+                const p1 = coords[line.points[0]];
+                const p2 = coords[line.points[1]];
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+            });
+            
+            if(jsonData.diagonal) {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                const p1 = coords[jsonData.diagonal[0]];
+                const p2 = coords[jsonData.diagonal[1]];
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            ctx.fillStyle = '#0f172a';
+            jsonData.points.forEach(p => {
+                const pos = coords[p.id];
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 4, 0, 2 * Math.PI);
+                ctx.fill();
+                const offsetX = p.labelOffset ? p.labelOffset.x : -20;
+                const offsetY = p.labelOffset ? p.labelOffset.y : -5;
+                ctx.fillText(p.label, pos.x + offsetX, pos.y + offsetY);
+            });
+        }
+
+        const topics = [
+            { id: 'parallel_basic', name: '平行線截線段(左右比)' },
+            { id: 'parallel_whole', name: '平行線截線段(小全比)' },
+            { id: 'midpoint', name: '中點連線性質' },
+            { id: 'trapezoid', name: '梯形綜合應用' }
+        ];
+
+        let appState = {
+            studentName: '', currentTopic: null, difficultyLevel: 'advanced', minRange: 1, maxRange: 10,
+            startTime: null, practiceLog: [], totalQuestions: 10,
+            currentQuestionIndex: 0, isSessionActive: false,
+            achievements: {}, correctStreak: 0
+        };
+        
+        const studentNameInput = document.getElementById('student-name');
+        const topicSelector = document.getElementById('topic-selector');
+        const difficultySelector = document.getElementById('difficulty-selector');
+        const rangeMinInput = document.getElementById('range-min');
+        const rangeMaxInput = document.getElementById('range-max');
+        const startPracticeBtn = document.getElementById('start-practice-btn');
+        const questionText = document.getElementById('question-text');
+        const questionDiagram = document.getElementById('question-diagram');
+        
+        const controlPanel = document.getElementById('control-panel');
+        const practiceSession = document.getElementById('practice-session');
+        const progressTracker = document.getElementById('progress-tracker');
+        const answerOptionsContainer = document.getElementById('answer-options-container');
+        const nextQuestionBtn = document.getElementById('next-question-btn');
+        const feedbackText = document.getElementById('feedback-text');
+        const reportSection = document.getElementById('report-section');
+        const questionCountSelector = document.getElementById('question-count-selector');
+
+        const answerSummary = document.getElementById('answer-summary');
+        const guidanceText = document.getElementById('guidance-text');
+        const answerSteps = document.getElementById('answer-steps');
+        const answerFinal = document.getElementById('answer-final');
+        const homeBtn = document.getElementById('home-btn');
+        const timerEl = document.getElementById('timer');
+        let timerInterval = null;
+        let questionStartTime = null;
+        
+        let currentQuestion = null;
+        let resizeScratchpad = () => {}; 
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function getRandomInt(min, max) {
+            min = Math.ceil(min);
+            max = Math.floor(max);
+            if (min > max) [min, max] = [max, min];
+            let num = Math.floor(Math.random() * (max - min + 1)) + min;
+            return num;
+        }
+
+        function generateOptions(correctAnswer, generatorFn) {
+            let options = new Set([correctAnswer]);
+            while (options.size < 4) {
+                 const wrongAnswer = generatorFn();
+                 if(wrongAnswer !== correctAnswer) options.add(wrongAnswer);
+            }
+            return shuffleArray(Array.from(options));
+        }
+
+        const questionGenerators = {
+            parallel_basic: () => {
+                const ad = getRandomInt(appState.minRange, appState.maxRange);
+                const db = getRandomInt(appState.minRange, appState.maxRange);
+                const ae = getRandomInt(appState.minRange, appState.maxRange);
+                const ec = Math.round((db / ad) * ae * 100) / 100;
+
+                const question = `若 $\\overline{AD}=${ad}, \\overline{DB}=${db}, \\overline{AE}=${ae}$，則 $\\overline{EC}=?$`;
+                const answer = ec;
+                const steps = `根據平行線截比例線段性質：<br>$\\overline{AD} : \\overline{DB} = \\overline{AE} : \\overline{EC}$<br>$${ad} : ${db} = ${ae} : \\overline{EC}$<br>$\\overline{EC} = \\frac{${db} \\times ${ae}}{${ad}} = ${ec}$`;
+                const diagram = {"points":[{"id":"A","label":"A","pos":{"x":0.5,"y":0}},{"id":"B","label":"B","pos":{"x":0,"y":1}},{"id":"C","label":"C","pos":{"x":1,"y":1}},{"id":"D","label":"D","pos":{"x":0.5 - (ad/(ad+db))*0.5,"y":ad/(ad+db)}},{"id":"E","label":"E","pos":{"x":0.5 + (ad/(ad+db))*0.5,"y":ad/(ad+db)}}],"lines":[{"points":["A","B"]},{"points":["A","C"]},{"points":["B","C"]},{"points":["D","E"]}],"labels":[]};
+                
+                return { question, answer, steps, options: generateOptions(answer, () => getRandomInt(answer-5, answer+5)), diagram };
+            },
+            parallel_whole: () => {
+                const ad = getRandomInt(appState.minRange, appState.maxRange);
+                const db = getRandomInt(appState.minRange, appState.maxRange);
+                const bc = getRandomInt(appState.minRange, appState.maxRange);
+                const ab = ad + db;
+                const de = Math.round((ad / ab) * bc * 100) / 100;
+                
+                const question = `若 $\\overline{AD}=${ad}, \\overline{DB}=${db}, \\overline{BC}=${bc}$，則 $\\overline{DE}=?$`;
+                const answer = de;
+                const steps = `$\\overline{AB} = \\overline{AD} + \\overline{DB} = ${ad} + ${db} = ${ab}$<br>根據小全比性質：<br>$\\overline{AD} : \\overline{AB} = \\overline{DE} : \\overline{BC}$<br>$${ad} : ${ab} = \\overline{DE} : ${bc}$<br>$\\overline{DE} = \\frac{${ad} \\times ${bc}}{${ab}} = ${de}$`;
+                const diagram = {"points":[{"id":"A","label":"A","pos":{"x":0.5,"y":0}},{"id":"B","label":"B","pos":{"x":0,"y":1}},{"id":"C","label":"C","pos":{"x":1,"y":1}},{"id":"D","label":"D","pos":{"x":0.5 - (ad/ab)*0.5,"y":ad/ab}},{"id":"E","label":"E","pos":{"x":0.5 + (ad/ab)*0.5,"y":ad/ab}}],"lines":[{"points":["A","B"]},{"points":["A","C"]},{"points":["B","C"]},{"points":["D","E"]}],"labels":[]};
+
+                return { question, answer, steps, options: generateOptions(answer, () => getRandomInt(answer-5, answer+5)), diagram };
+            },
+            midpoint: () => {
+                const bc = getRandomInt(appState.minRange, appState.maxRange) * 2;
+                const de = bc / 2;
+                const question = `若 D, E 分別為 $\\overline{AB}, \\overline{AC}$ 的中點，且 $\\overline{BC}=${bc}$，則 $\\overline{DE}=?$`;
+                const answer = de;
+                const steps = `根據中點連線性質：<br>$\\overline{DE} = \\frac{1}{2} \\overline{BC} = \\frac{1}{2} \\times ${bc} = ${de}$`;
+                const diagram = {"points":[{"id":"A","label":"A","pos":{"x":0.5,"y":0}},{"id":"B","label":"B","pos":{"x":0,"y":1}},{"id":"C","label":"C","pos":{"x":1,"y":1}},{"id":"D","label":"D","pos":{"x":0.25,"y":0.5}},{"id":"E","label":"E","pos":{"x":0.75,"y":0.5}}],"lines":[{"points":["A","B"]},{"points":["A","C"]},{"points":["B","C"]},{"points":["D","E"]}],"labels":[]};
+
+                return { question, answer, steps, options: generateOptions(answer, () => getRandomInt(answer-5, answer+5)), diagram };
+            },
+            trapezoid: () => {
+                const ad = getRandomInt(appState.minRange, appState.maxRange);
+                const bc = getRandomInt(ad + 1, ad + appState.maxRange);
+                const ae_ratio = bc; // Changed from getRandomInt(1,5);
+                const eb_ratio = ad; // Changed from getRandomInt(1,5);
+                const total_ratio = ae_ratio + eb_ratio;
+                const ef = Math.round(((ae_ratio * bc + eb_ratio * ad) / total_ratio) * 100) / 100;
+                
+                const question = `梯形 ABCD 中，$\overline{AD} \parallel \overline{BC}$。若 $\\overline{AD}=${ad}, \\overline{BC}=${bc}$，且 $\\overline{AE} : \\overline{EB} = ${ae_ratio} : ${eb_ratio}$，則中間的連線 $\\overline{EF}=?$`;
+                const answer = ef;
+                const steps = `畫對角線 $\\overline{AC}$ 交 $\\overline{EF}$ 於 G 點。<br>在 $\\triangle ABC$ 中，$\\overline{EG} : \\overline{BC} = \\overline{AE} : \\overline{AB} = ${ae_ratio} : ${total_ratio} \\Rightarrow \\overline{EG} = \\frac{${ae_ratio}}{${total_ratio}} \\times ${bc}$<br>在 $\\triangle ADC$ 中，$\\overline{GF} : \\overline{AD} = \\overline{CG} : \\overline{CA} = \\overline{EB} : \\overline{AB} = ${eb_ratio} : ${total_ratio} \\Rightarrow \\overline{GF} = \\frac{${eb_ratio}}{${total_ratio}} \\times ${ad}$<br>$\\overline{EF} = \\overline{EG} + \\overline{GF} = ${ef}$`;
+                const e_y = ae_ratio / total_ratio;
+                const diagram = {"points":[{"id":"A","label":"A","pos":{"x":0.3,"y":0}},{"id":"D","label":"D","pos":{"x":0.7,"y":0}},{"id":"B","label":"B","pos":{"x":0,"y":1}},{"id":"C","label":"C","pos":{"x":1,"y":1}},{"id":"E","label":"E","pos":{"x":1-e_y,"y":e_y}},{"id":"F","label":"F","pos":{"x":e_y,"y":e_y}}],"lines":[{"points":["A","B"]},{"points":["D","C"]},{"points":["A","D"]},{"points":["B","C"]},{"points":["E","F"]}],"diagonal":["A","C"],"labels":[]};
+                
+                return { question, answer, steps, options: generateOptions(answer, () => getRandomInt(answer-5, answer+5)), diagram };
+            }
+        };
+        
+        function getGuidanceText(topicId) {
+            const guidanceMap = {
+                parallel_basic: "是不是忘記『左邊比』要等於『右邊比』了呢？",
+                parallel_whole: "要算中間的線段，記得要用「小三角形」比「全部的三角形」喔！",
+                midpoint: "看到『中點』，就要想到神奇數字『一半』！",
+                trapezoid: "梯形問題的秘密武器：畫一條對角線把它變成兩個三角形！"
+            };
+            return guidanceMap[topicId] || "沒關係，我們再來一次！";
+        }
+
+        function renderTopics() {
+            topicSelector.innerHTML = '';
+            topics.forEach(topic => {
+                const button = document.createElement('button');
+                button.id = `topic-${topic.id}`;
+                button.className = 'config-btn topic-select-btn px-4 py-2 rounded-lg transition-colors border-2 border-gray-200';
+                button.textContent = topic.name;
+                button.onclick = () => {
+                    appState.currentTopic = topic.id;
+                    document.querySelectorAll('.topic-select-btn').forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                };
+                topicSelector.appendChild(button);
+            });
+            const firstTopicButton = topicSelector.querySelector('.topic-select-btn');
+            if (firstTopicButton) {
+                firstTopicButton.click();
+            }
+        }
+        
+        function initializeConfigSelectors() {
+            difficultySelector.addEventListener('click', (e) => {
+                if (e.target.dataset.level) {
+                    document.querySelectorAll('#difficulty-selector button').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    appState.difficultyLevel = e.target.dataset.level;
+                }
+            });
+            questionCountSelector.addEventListener('click', (e) => {
+                if (e.target.dataset.count) {
+                    document.querySelectorAll('.q-count-btn').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    appState.totalQuestions = parseInt(e.target.dataset.count);
+                }
+            });
+        }
+        
+        function goHome() {
+            appState.isSessionActive = false;
+            stopTimer();
+            reportSection.classList.add('hidden');
+            practiceSession.classList.add('hidden');
+            controlPanel.classList.remove('hidden');
+        }
+
+        function startPractice() {
+            let min = parseInt(rangeMinInput.value);
+            let max = parseInt(rangeMaxInput.value);
+            if(min > max) {
+                [rangeMinInput.value, rangeMaxInput.value] = [max, min];
+                alert("數字範圍的最小值大於最大值，已自動為您交換。");
+            }
+
+            appState.studentName = studentNameInput.value;
+            if (!appState.studentName) {
+                alert('請先輸入學生名字！');
+                return;
+            }
+            if (!appState.currentTopic) {
+                alert('請先選擇一個單元！');
+                return;
+            }
+            
+            appState.isSessionActive = true;
+            appState.startTime = new Date();
+            appState.practiceLog = [];
+            appState.currentQuestionIndex = 0;
+            appState.correctStreak = 0;
+            
+            controlPanel.classList.add('hidden');
+            practiceSession.classList.remove('hidden');
+            resizeScratchpad();
+            reportSection.classList.add('hidden');
+            startTimer();
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (appState.currentQuestionIndex >= appState.totalQuestions) {
+                finishPractice();
+                return;
+            }
+
+            appState.minRange = parseInt(rangeMinInput.value) || 1;
+            appState.maxRange = parseInt(rangeMaxInput.value) || 10;
+            
+            currentQuestion = questionGenerators[appState.currentTopic]();
+            
+            progressTracker.textContent = `第 ${appState.currentQuestionIndex + 1} / ${appState.totalQuestions} 題`;
+            
+            feedbackText.textContent = '';
+            answerSummary.classList.add('hidden');
+            nextQuestionBtn.classList.add('hidden');
+            
+            renderQuestionAndOptions();
+            questionStartTime = new Date();
+        }
+        
+        function renderQuestionAndOptions() {
+            answerOptionsContainer.innerHTML = '';
+            questionDiagram.innerHTML = ''; // Clear previous diagram
+            
+            if(currentQuestion.diagram) {
+                 const canvasId = `q-canvas-${appState.currentQuestionIndex}`;
+                 questionDiagram.innerHTML = `<div class="canvas-container aspect-[4/3] mb-4"><canvas id="${canvasId}"></canvas></div>`;
+                 requestAnimationFrame(() => {
+                     requestAnimationFrame(() => {
+                         drawGeometricFigure(document.getElementById(canvasId), currentQuestion.diagram);
+                     });
+                 });
+            }
+            questionText.innerHTML = currentQuestion.question;
+            renderMath(questionText);
+
+            const optionsGrid = document.createElement('div');
+            optionsGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+            currentQuestion.options.forEach(option => {
+                const button = document.createElement('button');
+                button.innerHTML = option;
+                button.className = 'choice-btn p-4 rounded-lg border-2 text-xl';
+                button.dataset.value = option;
+                optionsGrid.appendChild(button);
+            });
+            answerOptionsContainer.appendChild(optionsGrid);
+        }
+
+        function handleMcqSelection(clickedButton) {
+            const selectedValue = clickedButton.dataset.value;
+            answerOptionsContainer.querySelectorAll('.choice-btn').forEach(btn => btn.disabled = true);
+            const isCorrect = parseFloat(selectedValue) === parseFloat(currentQuestion.answer);
+            handleAnswerSubmission(isCorrect, selectedValue);
+        }
+        
+        function handleAnswerSubmission(isCorrect, userAnswer) {
+            if (!currentQuestion) return;
+
+            const answerTime = (new Date() - questionStartTime) / 1000;
+
+            appState.practiceLog.push({
+                topicId: appState.currentTopic,
+                question: currentQuestion.question,
+                userAnswer: userAnswer,
+                correctAnswer: currentQuestion.answer,
+                isCorrect: isCorrect,
+                time: new Date(),
+                diagram: currentQuestion.diagram
+            });
+            
+            feedbackText.textContent = isCorrect ? '✔️ 答對了！' : '❌ 不對喔...';
+            feedbackText.className = `text-center font-bold text-lg mt-4 h-6 ${isCorrect ? 'text-green-600' : 'text-red-600'}`;
+
+             answerOptionsContainer.querySelectorAll('.choice-btn').forEach(btn => {
+                const btnValue = parseFloat(btn.dataset.value);
+                const correctValue = parseFloat(currentQuestion.answer);
+                const selectedValue = parseFloat(userAnswer);
+
+                if (Math.abs(btnValue - correctValue) < 0.01) {
+                    btn.classList.add('correct');
+                } else if (Math.abs(btnValue - selectedValue) < 0.01) {
+                    btn.classList.add('incorrect');
+                }
+            });
+            
+            answerSteps.innerHTML = currentQuestion.steps;
+            answerFinal.innerHTML = `正確答案： ${currentQuestion.answer}`;
+            
+            if(isCorrect) {
+                guidanceText.textContent = "太棒了！這是這題的數學翻譯：";
+                answerSummary.className = "rounded-xl shadow-inner p-6 mt-4 bg-green-50 text-green-800";
+            } else {
+                guidanceText.textContent = getGuidanceText(appState.currentTopic);
+                answerSummary.className = "rounded-xl shadow-inner p-6 mt-4 bg-red-50 text-red-800";
+            }
+            answerSummary.classList.remove('hidden');
+            renderMath(answerSummary);
+
+            nextQuestionBtn.classList.remove('hidden');
+
+            if (appState.currentQuestionIndex >= appState.totalQuestions - 1) {
+                nextQuestionBtn.textContent = '完成練習 & 查看報告';
+            } else {
+                nextQuestionBtn.textContent = '下一題';
+            }
+            updateAchievements(isCorrect, answerTime);
+            saveState();
+        }
+
+        function nextQuestion() {
+            appState.currentQuestionIndex++;
+            loadQuestion();
+        }
+        
+        function finishPractice() {
+            appState.isSessionActive = false;
+            stopTimer();
+            practiceSession.classList.add('hidden');
+            reportSection.classList.remove('hidden');
+            renderReport();
+            
+            if (!appState.achievements.firstPractice) {
+                unlockAchievement('firstPractice');
+            }
+            
+            const allCorrect = appState.practiceLog.every(log => log.isCorrect);
+            if (allCorrect && appState.practiceLog.length > 0) {
+                const masterAchievementId = `master_${appState.currentTopic}`;
+                unlockAchievement(masterAchievementId);
+            }
+            saveState();
+        }
+
+        function renderReport() {
+            const total = appState.practiceLog.length;
+            if (total === 0) return;
+
+            const correctCount = appState.practiceLog.filter(log => log.isCorrect).length;
+            const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+            const timeTaken = Math.round(((new Date() - new Date(appState.startTime)) / 1000));
+            const minutes = Math.floor(timeTaken / 60);
+            const seconds = timeTaken % 60;
+            const timeString = `${minutes} 分 ${seconds} 秒`;
+            const topicName = topics.find(t => t.id === appState.currentTopic)?.name || 'N/A';
+            const difficultyName = {basic: '基礎級', advanced: '進階級', expert: '專家級'}[appState.difficultyLevel];
+
+            const wrongAnswers = appState.practiceLog.filter(log => !log.isCorrect);
+            let wrongAnswersHtml = '';
+            if (wrongAnswers.length > 0) {
+                wrongAnswersHtml += '<h3 style="font-size: 1.5rem; font-weight: bold; margin-top: 2rem; margin-bottom: 1rem; color: #7f1d1d; border-bottom: 2px solid #fecaca; padding-bottom: 0.5rem;">錯題回顧</h3>';
+                wrongAnswersHtml += '<ol style="list-style-type: decimal; padding-left: 2rem;">';
+                wrongAnswers.forEach(log => {
+                    wrongAnswersHtml += `<li style="margin-bottom: 1.5rem; padding: 1rem; background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 0.25rem;">
+                        <p style="margin-bottom: 0.5rem; font-size: 1.1rem;"><strong>題目：</strong>${log.question}</p>
+                        <p style="margin-bottom: 0.5rem; color: #b91c1c;"><strong>你的答案：</strong> ${log.userAnswer}</p>
+                        <p style="color: #15803d;"><strong>正確答案：</strong> ${log.correctAnswer}</p>
+                    </li>`;
+                });
+                wrongAnswersHtml += '</ol>';
+            } else {
+                wrongAnswersHtml = '<div style="text-align: center; padding: 2rem; background-color: #f0fdf4; border-radius: 0.5rem; margin-top: 2rem;"><p style="font-size: 1.5rem; color: #16a34a;">🎉 恭喜！本次練習全對！ 🎉</p></div>';
+            }
+
+            const reportHtml = `
+                <div style="font-family: 'Inter', 'Noto Sans TC', sans-serif; background: white;">
+                    <h1 style="font-size: 2.25rem; font-weight: bold; text-align: center; margin-bottom: 0.5rem; color: #0369a1;">學習成果報告</h1>
+                    <div style="text-align: center; color: #4b5563; margin-bottom: 1.5rem;">${new Date().toLocaleString('zh-TW')}</div>
+                    
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; padding: 1rem 0; font-size: 1.1rem;">
+                        <span><strong>學生姓名：</strong> ${appState.studentName}</span>
+                        <span><strong>練習單元：</strong> ${topicName} (${difficultyName})</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; text-align: center; margin-bottom: 2rem;">
+                        <div style="background-color: #f0f9ff; padding: 1rem; border-radius: 0.5rem;">
+                            <div style="font-size: 1.1rem; color: #374151;">答對題數</div>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #0284c7; line-height: 1.1;">${correctCount} / ${total}</div>
+                        </div>
+                        <div style="background-color: #f0fdf4; padding: 1rem; border-radius: 0.5rem;">
+                            <div style="font-size: 1.1rem; color: #374151;">正確率</div>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #16a34a; line-height: 1.1;">${accuracy}%</div>
+                        </div>
+                        <div style="background-color: #fefce8; padding: 1rem; border-radius: 0.5rem;">
+                            <div style="font-size: 1.1rem; color: #374151;">練習時長</div>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #ca8a04; line-height: 1.1;">${timeString}</div>
+                        </div>
+                    </div>
+                    ${wrongAnswersHtml}
+                </div>
+            `;
+            
+            reportSection.innerHTML = `
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
+                    <h2 class="text-2xl font-bold text-stone-700">學習成果報告</h2>
+                    <div class="flex gap-2">
+                        <button id="achievements-btn-report" class="bg-yellow-400 text-yellow-900 font-bold py-2 px-4 rounded-lg hover:bg-yellow-500">🏆 查看成就</button>
+                        <button id="restart-btn" class="bg-orange-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-orange-600">返回首頁</button>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-center gap-4 my-4">
+                    <button id="export-report-pdf-rendered" class="flex-1 bg-red-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-red-600">匯出 PDF</button>
+                    <button id="export-report-jpg-rendered" class="flex-1 bg-teal-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-teal-600">匯出 JPG</button>
+                </div>
+                <div id="report-display-content" class="border-t pt-4 mt-4">${reportHtml}</div>
+            `;
+
+            document.getElementById('report-container').innerHTML = reportHtml;
+            
+            document.getElementById('export-report-pdf-rendered').addEventListener('click', () => exportReport('pdf'));
+            document.getElementById('export-report-jpg-rendered').addEventListener('click', () => exportReport('jpg'));
+            document.getElementById('achievements-btn-report').addEventListener('click', showAchievements);
+            document.getElementById('restart-btn').addEventListener('click', goHome);
+        }
+
+        function generateWorksheetQuestions() {
+            const questions = [];
+            for (let i = 0; i < appState.totalQuestions; i++) {
+                questions.push(questionGenerators[appState.currentTopic]());
+            }
+            return questions;
+        }
+
+        function exportToWord(element, filename = ''){
+            var preHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export HTML To Doc</title></head><body>";
+            var postHtml = "</body></html>";
+            var html = preHtml+element.innerHTML+postHtml;
+
+            var blob = new Blob(['\ufeff', html], {
+                type: 'application/msword'
+            });
+            
+            var url = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(html);
+            
+            filename = filename?filename:'document.doc';
+            
+            var downloadLink = document.createElement("a");
+
+            document.body.appendChild(downloadLink);
+            
+            if(navigator.msSaveOrOpenBlob ){
+                navigator.msSaveOrOpenBlob(blob, filename);
+            }else{
+                downloadLink.href = url;
+                downloadLink.download = filename;
+                downloadLink.click();
+            }
+            
+            document.body.removeChild(downloadLink);
+        }
+
+        function exportReport(format) {
+            const reportContainer = document.getElementById('report-container');
+            if (!reportContainer.innerHTML) {
+                alert("報告內容是空的，請先完成一次練習。");
+                return;
+            }
+            const studentName = appState.studentName || 'student';
+            const topicName = topics.find(t => t.id === appState.currentTopic)?.name || 'report';
+
+            html2canvas(reportContainer, { scale: 2 }).then(canvas => {
+                if (format === 'jpg') {
+                    const link = document.createElement('a');
+                    link.download = `${studentName}_${topicName}_學習報告.jpg`;
+                    link.href = canvas.toDataURL('image/jpeg');
+                    link.click();
+                } else if (format === 'pdf') {
+                    const imgData = canvas.toDataURL('image/png');
+                    const pdf = new jsPDF({ orientation: 'p', unit: 'px', format: [canvas.width, canvas.height] });
+                    pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                    pdf.save(`${studentName}_${topicName}_學習報告.pdf`);
+                }
+            });
+        }
+
+        function startTimer() {
+            stopTimer();
+            let secondsPassed = appState.isSessionActive && appState.startTime ? Math.floor((new Date() - new Date(appState.startTime)) / 1000) : 0;
+            timerInterval = setInterval(() => {
+                secondsPassed++;
+                const min = String(Math.floor(secondsPassed / 60)).padStart(2, '0');
+                const sec = String(secondsPassed % 60).padStart(2, '0');
+                timerEl.textContent = `⏱️ ${min}:${sec}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        function saveState() {
+            localStorage.setItem('mathPracticeState_geometry', JSON.stringify(appState));
+        }
+
+        function loadState() {
+            const savedState = localStorage.getItem('mathPracticeState_geometry');
+            if (savedState) {
+                const parsedState = JSON.parse(savedState);
+                appState.achievements = parsedState.achievements || {}; // Always load achievements
+                if (parsedState.isSessionActive && parsedState.practiceLog.length > 0 && parsedState.currentQuestionIndex < parsedState.totalQuestions) {
+                    document.getElementById('resume-modal').classList.remove('hidden');
+                    document.getElementById('resume-yes').onclick = () => {
+                        appState = parsedState;
+                        document.getElementById('resume-modal').classList.add('hidden');
+                        studentNameInput.value = appState.studentName;
+                        document.querySelectorAll('.topic-btn').forEach(btn => btn.classList.remove('active'));
+                        document.querySelector(`#topic-${appState.currentTopic}`)?.classList.add('active');
+                        document.querySelectorAll('.q-count-btn').forEach(btn => {
+                            btn.classList.toggle('active', parseInt(btn.dataset.count) === appState.totalQuestions);
+                        });
+                        controlPanel.classList.add('hidden');
+                        practiceSession.classList.remove('hidden');
+                        reportSection.classList.add('hidden');
+                        startTimer();
+                        loadQuestion();
+                    };
+                    document.getElementById('resume-no').onclick = () => {
+                        localStorage.removeItem('mathPracticeState_geometry');
+                        document.getElementById('resume-modal').classList.add('hidden');
+                    };
+                }
+            }
+        }
+        
+        function initializeScratchpad(canvas) {
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let painting = false;
+
+            function setCanvasSize() {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                ctx.scale(dpr, dpr);
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#333';
+            }
+            
+            resizeScratchpad = setCanvasSize;
+
+            function getPosition(event) {
+                const rect = canvas.getBoundingClientRect();
+                const source = event.touches ? event.touches[0] : event;
+                return {
+                    x: source.clientX - rect.left,
+                    y: source.clientY - rect.top
+                };
+            }
+
+            function startPainting(e) {
+                e.preventDefault();
+                painting = true;
+                const pos = getPosition(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            function finishPainting() {
+                painting = false;
+            }
+
+            function draw(e) {
+                if (!painting) return;
+                e.preventDefault();
+                const pos = getPosition(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            canvas.addEventListener('mousedown', startPainting);
+            canvas.addEventListener('mouseup', finishPainting);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseout', finishPainting);
+
+            canvas.addEventListener('touchstart', startPainting);
+            canvas.addEventListener('touchend', finishPainting);
+            canvas.addEventListener('touchmove', draw);
+
+            window.addEventListener('resize', setCanvasSize);
+            
+            document.getElementById('clear-scratchpad').addEventListener('click', () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            });
+        }
+        
+        const achievementDefs = {
+            streak3: { name: "連對3題！", desc: "連續答對3題" },
+            streak5: { name: "連對5題！", desc: "連續答對5題" },
+            quickAnswer: { name: "快問快答！", desc: "在10秒內答對題目" },
+            firstPractice: { name: "初次練習！", desc: "完成第一次練習" },
+            master_parallel_basic: { name: "左右護法大師", desc: "在「平行線截左右線段」中全對" },
+            master_parallel_whole: { name: "小全比大師", desc: "在「平行線截小全比」中全對" },
+            master_midpoint: { name: "中點大師", desc: "在「中點連線性質」中全對" },
+            master_trapezoid: { name: "梯形大師", desc: "在「梯形綜合應用」中全對" }
+        };
+
+        function updateAchievements(isCorrect, answerTime) {
+            if (isCorrect) {
+                appState.correctStreak++;
+                if (appState.correctStreak >= 3) unlockAchievement('streak3');
+                if (appState.correctStreak >= 5) unlockAchievement('streak5');
+                if (answerTime <= 10) unlockAchievement('quickAnswer');
+            } else {
+                appState.correctStreak = 0;
+            }
+        }
+
+        function unlockAchievement(id) {
+            if (appState.achievements[id]) return;
+            appState.achievements[id] = true;
+            const toast = document.getElementById('achievement-toast');
+            document.getElementById('toast-text').textContent = achievementDefs[id].name;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+            saveState();
+        }
+        
+        function showAchievements() {
+            const grid = document.getElementById('achievements-grid');
+            grid.innerHTML = '';
+            for(const [id, ach] of Object.entries(achievementDefs)) {
+                const unlocked = appState.achievements[id];
+                const achDiv = document.createElement('div');
+                achDiv.className = `p-4 rounded-lg text-center ${unlocked ? 'bg-yellow-200' : 'bg-gray-200'}`;
+                achDiv.innerHTML = `<div class="text-4xl mb-2">${unlocked ? '🏆' : '❓'}</div><p class="font-bold">${ach.name}</p><p class="text-sm">${ach.desc}</p>`;
+                grid.appendChild(achDiv);
+            }
+            document.getElementById('achievements-modal').classList.remove('hidden');
+        }
+        
+        function handleAnswerAreaClick(e) {
+             if (e.target.matches('.choice-btn')) {
+                handleMcqSelection(e.target);
+            }
+        }
+
+        async function initializeApp() {
+            renderTopics();
+            initializeConfigSelectors();
+            initializeScratchpad(document.getElementById('scratchpad-canvas'));
+            
+            startPracticeBtn.addEventListener('click', startPractice);
+            
+            practiceSession.addEventListener('click', e => {
+                 if (e.target.matches('.choice-btn')) {
+                    handleMcqSelection(e.target);
+                 } else if (e.target.matches('#next-question-btn')) {
+                    if (appState.currentQuestionIndex >= appState.totalQuestions - 1) {
+                        finishPractice();
+                    } else {
+                        nextQuestion();
+                    }
+                 }
+            });
+            homeBtn.addEventListener('click', goHome);
+            
+            document.getElementById('close-achievements').addEventListener('click', () => {
+                document.getElementById('achievements-modal').classList.add('hidden');
+            });
+
+            loadState();
+        }
+
+        window.onload = () => {
+            document.fonts.ready.then(() => {
+                console.log('All fonts are loaded and ready.');
+                initializeApp();
+            }).catch(error => {
+                console.error('Font loading failed:', error);
+                initializeApp();
+            });
+        };
+    </script>
+</body>
+</html>
+
